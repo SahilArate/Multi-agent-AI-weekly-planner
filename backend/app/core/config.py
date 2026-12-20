@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     llm_max_retries: int = 3
     llm_max_tokens: int = 8192
     llm_reasoning_effort: str = "low"
+    plan_max_attempts: int = 3
 
     # Supabase
     supabase_url: str = ""

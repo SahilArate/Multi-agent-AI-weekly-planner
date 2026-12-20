@@ -67,10 +67,12 @@ Rules:
 - Only schedule events inside the free slots from the Calendar Agent
 - Never schedule two events at the same time on the same day
 - Use 24-hour HH:MM times, and every event must end after it starts
+- Use each goal's exact title as the event title (for example "DSA Study")
+- Give each goal about the weekly hours it asks for, not much more and not much less
 - Schedule high priority and study tasks during the user's peak energy hours
 - Schedule health tasks in free afternoon or evening slots
 - Respect every warning from the Balance Agent
-- Give each goal roughly the hours per week it asked for
+- If problems with your previous attempt are listed, fix every one of them
 - In week_summary, describe the shape of the week in one or two sentences.
   Do not state exact hour totals."""
 
@@ -116,8 +118,9 @@ async def run_planner_agent(
     free_slots_json: str,
     energy_json: str,
     balance_json: str,
+    feedback: str = "",
 ) -> PlannerAgentOutput:
-    logger.info("Planner Agent started: final orchestration")
+    logger.info("Planner Agent started (retry feedback: {})", bool(feedback))
 
     draft = await run_structured(
         system=SYSTEM_PROMPT,
@@ -126,7 +129,8 @@ async def run_planner_agent(
             "GOALS: {goals}\n"
             "FREE SLOTS: {slots}\n"
             "ENERGY PROFILE: {energy}\n"
-            "BALANCE CHECK: {balance}"
+            "BALANCE CHECK: {balance}\n\n"
+            "PROBLEMS WITH YOUR PREVIOUS ATTEMPT (fix all of them): {feedback}"
         ),
         schema=PlannerDraft,
         variables={
@@ -134,6 +138,7 @@ async def run_planner_agent(
             "slots": free_slots_json,
             "energy": energy_json,
             "balance": balance_json,
+            "feedback": feedback or "None",
         },
     )
 
