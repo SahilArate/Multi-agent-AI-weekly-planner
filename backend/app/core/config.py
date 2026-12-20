@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     llm_temperature: float = 0.3
     llm_max_retries: int = 3
+    llm_max_tokens: int = 8192
+    llm_reasoning_effort: str = "low"
 
     # Supabase
     supabase_url: str = ""

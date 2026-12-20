@@ -17,6 +17,8 @@ def get_llm(temperature: Optional[float] = None) -> ChatGroq:
         model=settings.llm_model,
         temperature=settings.llm_temperature if temperature is None else temperature,
         api_key=settings.groq_api_key,
+        max_tokens=settings.llm_max_tokens,
+        reasoning_effort=settings.llm_reasoning_effort,
     )
 
 
