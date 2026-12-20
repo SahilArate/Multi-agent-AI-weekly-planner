@@ -1,13 +1,11 @@
-import sys
 import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+from typing import List
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-from typing import List
-from loguru import logger
-from langchain_groq import ChatGroq
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_groq import ChatGroq
+from loguru import logger
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/api", tags=["chat"])
 

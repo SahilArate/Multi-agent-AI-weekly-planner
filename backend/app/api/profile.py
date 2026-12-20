@@ -1,15 +1,10 @@
-import os
-import sys
 from datetime import datetime, timezone
 from typing import Optional
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
 from loguru import logger
 from pydantic import BaseModel, Field
-
-from utils.supabase_client import supabase
+from app.db.supabase_client import supabase
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 

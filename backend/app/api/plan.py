@@ -1,16 +1,17 @@
-import sys
-import os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+import json
+from datetime import date
+from typing import List
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, Header
-from pydantic import BaseModel
 from loguru import logger
-from agents.goal_agent import run_goal_agent
-from agents.calendar_agent import run_calendar_agent
-from agents.energy_agent import run_energy_agent
-from agents.balance_agent import run_balance_agent
-from agents.planner_agent import run_planner_agent
-from utils.supabase_client import supabase, get_user_from_token
+from pydantic import BaseModel
+
+from app.agents.balance_agent import run_balance_agent
+from app.agents.calendar_agent import run_calendar_agent
+from app.agents.energy_agent import run_energy_agent
+from app.agents.goal_agent import run_goal_agent
+from app.agents.planner_agent import run_planner_agent
+from app.db.supabase_client import supabase, get_user_from_token
 from datetime import date
 from typing import List
 import json

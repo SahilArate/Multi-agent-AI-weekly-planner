@@ -3,11 +3,11 @@ from typing import TypedDict, Optional
 from loguru import logger
 import json
 
-from agents.goal_agent import run_goal_agent, GoalAgentOutput
-from agents.calendar_agent import run_calendar_agent, CalendarAgentOutput
-from agents.energy_agent import run_energy_agent, EnergyAgentOutput
-from agents.balance_agent import run_balance_agent, BalanceAgentOutput
-from agents.planner_agent import run_planner_agent, PlannerAgentOutput
+from app.agents.goal_agent import run_goal_agent, GoalAgentOutput
+from app.agents.calendar_agent import run_calendar_agent, CalendarAgentOutput
+from app.agents.energy_agent import run_energy_agent, EnergyAgentOutput
+from app.agents.balance_agent import run_balance_agent, BalanceAgentOutput
+from app.agents.planner_agent import run_planner_agent, PlannerAgentOutput
 
 # This is the shared state passed between all agents
 class PlannerState(TypedDict):
