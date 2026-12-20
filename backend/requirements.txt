@@ -17,3 +17,4 @@ pgvector
 psycopg2-binary
 python-multipart
 pydantic-settings
+pytest
