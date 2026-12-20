@@ -1,19 +1,27 @@
-# Python
+# ── Secrets ──────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ───────────────────────────
+venv/
+.venv/
 __pycache__/
 *.pyc
-*.pyo
-venv/
-.env
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
 
-
-# Node
+# ── Node / Next.js ───────────────────
 node_modules/
 .next/
-.env.local
+out/
+*.tsbuildinfo
 
-# OS
+# ── OS / Editor ──────────────────────
 .DS_Store
 Thumbs.db
-
-# Docker
-*.log
+.vscode/
+.idea/
