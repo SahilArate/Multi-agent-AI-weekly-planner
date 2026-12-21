@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 8192
     llm_reasoning_effort: str = "low"
     plan_max_attempts: int = 3
+    plan_rate_limit_per_hour: int = 10
+    chat_rate_limit_per_hour: int = 60
 
     # Supabase
     supabase_url: str = ""

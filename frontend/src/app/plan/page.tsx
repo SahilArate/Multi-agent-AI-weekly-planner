@@ -40,6 +40,12 @@ export default function PlanPage() {
 
   const startPlanning = () => {
     if (!goals.trim()) return
+
+    const token = localStorage.getItem('token')
+    if (!token) {
+      router.push('/login')
+      return
+    }
     setStage('planning')
     setMessages([])
     setError('')
@@ -59,7 +65,7 @@ export default function PlanPage() {
     )
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({ goals, commitments, preferences }))
+      ws.send(JSON.stringify({ token, goals, commitments, preferences }))
     }
 
     wsRef.current = ws
