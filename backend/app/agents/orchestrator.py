@@ -2,7 +2,8 @@
 
     START ─┬─ goal_agent ────┐
            ├─ calendar_agent ─┴─ balance_agent ─┐
-           └─ energy_agent ──────────────────────┴─ planner_agent ── validator ─┐
+           ├─ energy_agent ──────────────────────┤
+           └─ memory_agent ──────────────────────┴─ planner_agent ── validator ─┐
                                                         ▲                       │
                                                         └──── retry (issues) ───┘
 
@@ -24,10 +25,12 @@ from app.agents.goal_agent import GoalAgentOutput, run_goal_agent
 from app.agents.planner_agent import PlannerAgentOutput, run_planner_agent
 from app.core.config import get_settings
 from app.core.validation import validate_schedule
+from app.rag.memory import Memory, format_memories_for_prompt, search_memories
 
 
 class PlannerState(TypedDict, total=False):
     # Inputs
+    user_id: Optional[str]
     user_goals: str
     user_commitments: str
     user_preferences: str
@@ -38,6 +41,10 @@ class PlannerState(TypedDict, total=False):
     energy: EnergyAgentOutput
     balance: BalanceAgentOutput
     plan: PlannerAgentOutput
+
+    # RAG memory
+    memories: List[Memory]
+    memory_context: str
 
     # Validation loop
     issues: List[str]
@@ -51,6 +58,7 @@ class PlanningResult:
     plan: PlannerAgentOutput
     issues: List[str] = field(default_factory=list)
     attempts: int = 1
+    memories_used: int = 0
 
 
 def _emit(agent: str, status: str, message: str, data: Optional[dict] = None) -> None:
@@ -87,6 +95,39 @@ async def energy_node(state: PlannerState) -> dict:
     return {"energy": result}
 
 
+async def memory_node(state: PlannerState) -> dict:
+    """Retrieve what we remember about this user. Never fails the plan."""
+    user_id = state.get("user_id")
+    if not user_id:
+        return {"memories": [], "memory_context": "None"}
+
+    _emit("Memory Agent", "thinking", "Recalling what I know about you from past weeks...")
+
+    query = f"{state['user_goals']}\n{state['user_preferences']}"
+    memories = await search_memories(user_id, query)
+
+    if memories:
+        message = f"Recalled {len(memories)} relevant memories from your past plans and feedback."
+    else:
+        message = "No relevant memories yet. This plan will help me learn about you."
+
+    _emit(
+        "Memory Agent",
+        "done",
+        message,
+        {
+            "memories": [
+                {"kind": m.kind, "content": m.content, "similarity": m.similarity}
+                for m in memories
+            ]
+        },
+    )
+    return {
+        "memories": memories,
+        "memory_context": format_memories_for_prompt(memories),
+    }
+
+
 async def balance_node(state: PlannerState) -> dict:
     _emit("Balance Agent", "thinking", "Making sure your week is balanced...")
     result = await run_balance_agent(
@@ -117,6 +158,7 @@ async def planner_node(state: PlannerState) -> dict:
         state["energy"].model_dump_json(),
         state["balance"].model_dump_json(),
         feedback="\n".join(f"- {issue}" for issue in issues),
+        memory_context=state.get("memory_context") or "None",
     )
     return {"plan": plan, "attempts": attempt}
 
@@ -160,18 +202,20 @@ def build_planner_graph():
     graph.add_node("goal_agent", goal_node)
     graph.add_node("calendar_agent", calendar_node)
     graph.add_node("energy_agent", energy_node)
+    graph.add_node("memory_agent", memory_node)
     graph.add_node("balance_agent", balance_node)
     graph.add_node("planner_agent", planner_node)
     graph.add_node("validator", validator_node)
 
-    # These three do not depend on each other, so they run in parallel
+    # These four do not depend on each other, so they run in parallel
     graph.add_edge(START, "goal_agent")
     graph.add_edge(START, "calendar_agent")
     graph.add_edge(START, "energy_agent")
+    graph.add_edge(START, "memory_agent")
 
     # A node with a list of sources waits until all of them are done
     graph.add_edge(["goal_agent", "calendar_agent"], "balance_agent")
-    graph.add_edge(["balance_agent", "energy_agent"], "planner_agent")
+    graph.add_edge(["balance_agent", "energy_agent", "memory_agent"], "planner_agent")
 
     graph.add_edge("planner_agent", "validator")
     graph.add_conditional_edges(
@@ -187,8 +231,11 @@ planner_graph = build_planner_graph()
 
 
 # ── Entry points for the API routes ─────────────────────────────────
-def _initial_state(goals: str, commitments: str, preferences: str) -> dict:
+def _initial_state(
+    goals: str, commitments: str, preferences: str, user_id: Optional[str]
+) -> dict:
     return {
+        "user_id": user_id,
         "user_goals": goals,
         "user_commitments": commitments,
         "user_preferences": preferences,
@@ -201,25 +248,34 @@ def _result_from_state(final: PlannerState) -> PlanningResult:
         plan=final["best_plan"],
         issues=final["best_issues"],
         attempts=final["attempts"],
+        memories_used=len(final.get("memories") or []),
     )
 
 
 async def run_planning_graph(
-    goals: str, commitments: str, preferences: str
+    goals: str,
+    commitments: str,
+    preferences: str,
+    user_id: Optional[str] = None,
 ) -> PlanningResult:
     """Run the whole graph and return only the final result."""
-    final = await planner_graph.ainvoke(_initial_state(goals, commitments, preferences))
+    final = await planner_graph.ainvoke(
+        _initial_state(goals, commitments, preferences, user_id)
+    )
     return _result_from_state(final)
 
 
 async def stream_planning_graph(
-    goals: str, commitments: str, preferences: str
+    goals: str,
+    commitments: str,
+    preferences: str,
+    user_id: Optional[str] = None,
 ) -> AsyncIterator[dict]:
     """Run the graph and yield live progress events, then the final result events."""
     final_state: Optional[PlannerState] = None
 
     async for mode, chunk in planner_graph.astream(
-        _initial_state(goals, commitments, preferences),
+        _initial_state(goals, commitments, preferences, user_id),
         stream_mode=["custom", "values"],
     ):
         if mode == "custom":
@@ -253,5 +309,6 @@ async def stream_planning_graph(
             "total_hours": plan.total_scheduled_hours,
             "validation_issues": result.issues,
             "attempts": result.attempts,
+            "memories_used": result.memories_used,
         },
     }
