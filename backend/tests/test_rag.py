@@ -163,3 +163,35 @@ def test_save_returns_false_when_embedding_fails(monkeypatch):
 
     assert asyncio.run(memory.save_memory("user-1", "feedback", "Too busy")) is False
     assert fake.log == []
+
+def test_search_uses_hybrid_function_with_query_text(monkeypatch):
+    fake = FakeSupabase()
+    monkeypatch.setattr(memory, "supabase", fake)
+    monkeypatch.setattr(memory, "embed_query", fake_embedding)
+
+    asyncio.run(memory.search_memories("user-1", "gym on friday"))
+
+    _, name, params = fake.log[0]
+    assert name == "hybrid_search_user_memories"
+    assert params["p_query_text"] == "gym on friday"
+    assert len(params["p_query_embedding"]) == 768
+
+def test_search_falls_back_to_keywords_when_embedding_fails(monkeypatch):
+    row = {
+        "id": "abc",
+        "kind": "feedback",
+        "content": "Practices LeetCode in the morning",
+        "metadata": {},
+        "created_at": "2026-12-01",
+        "similarity": 0,
+        "score": 0.0164,
+    }
+    fake = FakeSupabase([row])
+    monkeypatch.setattr(memory, "supabase", fake)
+    monkeypatch.setattr(memory, "embed_query", failing_embedding)
+
+    results = asyncio.run(memory.search_memories("user-1", "LeetCode"))
+
+    assert "p_query_embedding" not in fake.log[0][2]
+    assert len(results) == 1
+    assert results[0].content == "Practices LeetCode in the morning"

@@ -24,6 +24,7 @@ class Memory:
     similarity: float
     created_at: str
     metadata: dict = field(default_factory=dict)
+    score: float = 0.0
 
 
 def _store(row: dict) -> None:
@@ -78,27 +79,39 @@ async def search_memories(
     limit: Optional[int] = None,
     min_similarity: Optional[float] = None,
 ) -> list[Memory]:
-    """Return the user's memories most similar to `query`. Returns [] on any failure."""
+    """Hybrid search: meaning (embeddings) plus exact words (keywords).
+
+    If the embedding service is down, keyword search still works.
+    Returns [] on any failure.
+    """
     text = query.strip()[:MAX_QUERY_CHARS]
     if not text or supabase is None:
         return []
 
     settings = get_settings()
+
+    embedding: Optional[list[float]] = None
     try:
         embedding = await embed_query(text)
-        params: dict = {
-            "p_user_id": user_id,
-            "p_query_embedding": embedding,
-            "p_match_count": limit or settings.memory_top_k,
-            "p_min_similarity": (
-                settings.memory_min_similarity if min_similarity is None else min_similarity
-            ),
-        }
-        if kinds:
-            params["p_kinds"] = list(kinds)
+    except Exception as exc:
+        logger.warning("Embedding failed, using keyword search only: {}", exc)
 
+    params: dict = {
+        "p_user_id": user_id,
+        "p_query_text": text,
+        "p_match_count": limit or settings.memory_top_k,
+        "p_min_similarity": (
+            settings.memory_min_similarity if min_similarity is None else min_similarity
+        ),
+    }
+    if embedding is not None:
+        params["p_query_embedding"] = embedding
+    if kinds:
+        params["p_kinds"] = list(kinds)
+
+    try:
         response = await run_in_threadpool(
-            lambda: supabase.rpc("match_user_memories", params).execute()
+            lambda: supabase.rpc("hybrid_search_user_memories", params).execute()
         )
     except Exception as exc:  # memory must never break the main feature
         logger.warning("Memory search failed: {}", exc)
@@ -112,6 +125,7 @@ async def search_memories(
             similarity=round(float(row["similarity"]), 3),
             created_at=str(row["created_at"]),
             metadata=row.get("metadata") or {},
+            score=round(float(row.get("score") or 0), 4),
         )
         for row in (response.data or [])
     ]
