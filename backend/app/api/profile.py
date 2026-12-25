@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, File, Header, HTTPException, UploadFile
 from loguru import logger
 from pydantic import BaseModel, Field
+
 from app.db.supabase_client import supabase
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])

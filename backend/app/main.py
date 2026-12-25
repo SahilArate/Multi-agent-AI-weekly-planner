@@ -7,9 +7,9 @@ from loguru import logger
 
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
+from app.api.memory import router as memory_router
 from app.api.plan import router as plan_router
 from app.api.profile import router as profile_router
-from app.api.memory import router as memory_router
 
 load_dotenv()
 logger.info("Groq API key configured: {}", bool(os.getenv("GROQ_API_KEY")))

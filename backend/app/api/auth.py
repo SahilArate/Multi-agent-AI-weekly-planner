@@ -5,6 +5,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from app.db.supabase_client import supabase
+
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
