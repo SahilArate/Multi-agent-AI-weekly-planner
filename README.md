@@ -43,6 +43,39 @@ WeeklyAI turns plain-English goals into a **validated weekly schedule**. A LangG
 
 ---
 
+## Architecture
+┌──────────────────────────────────────────────────────────────────────┐
+│  FRONTEND · Next.js 14 · TypeScript · Tailwind · Zustand             │
+│  Landing · Plan · Today · Templates · Analytics · Chat · Dashboard   │
+└───────────────────────────────────┬──────────────────────────────────┘
+                                    │
+                                    │  REST + WebSocket · JWT login token
+                                    │
+┌───────────────────────────────────▼──────────────────────────────────┐
+│  BACKEND · FastAPI (async)                                           │
+│  Auth (JWT) · Per-user rate limits · Input limits · Generic errors   │
+│  /api/plan  /api/chat  /api/feedback  /api/memories  /api/ws/plan    │
+└───────────┬───────────────────────┬───────────────────────┬──────────┘
+            │                       │                       │
+ ┌──────────▼──────────┐ ┌──────────▼──────────┐ ┌──────────▼──────────┐
+ │ LANGGRAPH WORKFLOW  │ │ RAG MEMORY          │ │ SUPABASE            │
+ │                     │ │                     │ │                     │
+ │ Parallel start:     │ │ Hybrid search:      │ │ Auth (JWT)          │
+ │  Goal · Calendar    │ │  vector (meaning)   │ │ Postgres:           │
+ │  Energy · Memory    │ │  keyword (exact)    │ │  plans              │
+ │    ▼                │ │  merged by RRF      │ │  user_memories      │
+ │ Balance → Planner   │ │                     │ │   vector + tsvector │
+ │    ▼                │ │ Gemini embeddings   │ │ Row Level Security  │
+ │ Validator (code)    │ │ 768 dimensions      │ │ Storage: avatars    │
+ │ retry up to 3x      │ │ Keyword fallback    │ │                     │
+ └──────────┬──────────┘ └──────────┬──────────┘ └─────────────────────┘
+            │                       │
+ ┌──────────▼──────────┐ ┌──────────▼──────────┐
+ │ GROQ LLM            │ │ GEMINI API          │
+ │ openai/gpt-oss-120b │ │ embeddings          │
+ │ structured output   │ │ (or OpenAI)         │
+ └─────────────────────┘ └─────────────────────┘
+
 ## ✨ What makes it different
 
 | | |
