@@ -68,7 +68,6 @@ export default function ChatPage() {
   useEffect(() => {
     // loadLatestPlan is async and only calls setState after an await,
     // so this doesn't cause a synchronous cascading render
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadLatestPlan()
   }, [loadLatestPlan])
 

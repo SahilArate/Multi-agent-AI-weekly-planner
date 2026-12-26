@@ -79,7 +79,6 @@ export default function TodayPage() {
   useEffect(() => {
     // loadTodayTasks is async and only calls setState after an await,
     // so this doesn't cause a synchronous cascading render
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadTodayTasks()
     // Restore completed tasks from localStorage
     const saved = localStorage.getItem('completed_tasks_' + new Date().toDateString())
