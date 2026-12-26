@@ -17,11 +17,12 @@
   <rect y="156" width="860" height="4" rx="2" fill="url(#hline)"/>
   <text x="430" y="72" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="42" font-weight="800" fill="#FFFFFF" letter-spacing="2">🧠 WeeklyAI</text>
   <text x="430" y="108" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#94A3B8">Multi-Agent AI Weekly Planner · LangGraph · FastAPI · Next.js</text>
-  <text x="430" y="138" text-anchor="middle" font-family="Courier New,monospace" font-size="12" fill="#3B82F6">{ 5 agents · real-time streaming · RAG memory · full-stack SaaS }</text>
+  <text x="430" y="138" text-anchor="middle" font-family="Courier New,monospace" font-size="12" fill="#3B82F6">{ parallel agents · self-correcting plans · hybrid RAG memory · live streaming }</text>
 </svg>
 
 <br/>
 
+[![CI](https://github.com/SahilArate/Multi-agent-AI-weekly-planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SahilArate/Multi-agent-AI-weekly-planner/actions/workflows/ci.yml)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Visit%20App-3b82f6?style=for-the-badge&logo=vercel&logoColor=white)](https://multi-agent-ai-weekly-planner.vercel.app)
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SahilArate/Multi-agent-AI-weekly-planner)
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://multi-agent-ai-weekly-planner-production.up.railway.app/docs)
@@ -33,149 +34,202 @@
 
 ## 🤖 What is WeeklyAI?
 
-WeeklyAI is a **production-grade full-stack AI SaaS** where **5 specialized AI agents** debate, negotiate, and autonomously build your perfect weekly schedule from plain-English goals — all streamed live to your browser in real time.
+WeeklyAI turns plain-English goals into a **validated weekly schedule**. A LangGraph workflow runs specialized AI agents in parallel, a code-based validator checks the result and sends it back for fixes when it breaks the rules, and a RAG memory makes each new plan aware of what you did and said in past weeks. Every step streams to your browser live.
 
-> Just type: *"Study DSA 2 hours daily, gym 3x a week, work on project 3 hours daily"*
-> → Watch 5 agents think live → Get a fully populated weekly calendar in under 15 seconds.
+> Type: *"Study DSA 2 hours daily, gym 3x a week, work on project 3 hours daily"*
+> → Watch the agents work in real time → Get a conflict-free weekly calendar, usually in well under 30 seconds.
+
+<!-- Add a demo GIF here once recorded:  ![Demo](docs/demo.gif) -->
 
 ---
 
-## ✨ Features
+## ✨ What makes it different
 
-| Feature | Description |
+| | |
 |---|---|
-| 🤖 **Multi-Agent Orchestration** | 5 LangGraph agents (Goal, Calendar, Energy, Balance, Planner) collaborate via typed StateGraph |
-| ⚡ **Real-Time Streaming** | WebSocket streams every agent message live to the frontend as it happens |
-| 📅 **Weekly Calendar UI** | Auto-populated Mon–Sun grid with color-coded, prioritized events |
-| 🧠 **RAG Memory** | pgvector + embeddings store past plans so agents learn your habits |
-| ✅ **Today's Focus** | Task checklist with Pomodoro timer and completion tracking |
-| 📊 **Analytics** | Hours by category, activity by day, plan history charts |
-| 💬 **AI Chat** | Chat with your plan — ask questions or request changes |
-| 📋 **Templates** | 8 pre-built goal templates (Interview Prep, Deep Work, Fitness, etc.) |
-| 🔐 **Auth** | Supabase email auth with JWT, email verification, saved plans per user |
-| 👤 **Profile** | Edit personal details and upload or remove a profile picture |
-| 🚀 **Deployed** | Frontend on Vercel, Backend on Railway, DB on Supabase |
-
-### Current implementation details
-
-- The planning page accepts goals, existing commitments, energy preferences, and a plan duration (the input allows 1–52 weeks). The generated events are a single weekly schedule; duration controls how long a saved plan is considered active.
-- Today's task completion is saved in browser `localStorage`; it is not synchronized to the database.
-- Plan chat uses the latest saved plan as context and can suggest changes, but does not update or save plan events.
-- The WebSocket streams per-agent status and results, not token-by-token model output.
-- Redis and pgvector appear in the dependencies/compose setup, but Redis caching or rate limiting and vector embedding/RAG behavior are not currently implemented in the application.
-- **RAG personalization is in progress**; embedding-backed memory and retrieval are not yet available in the app.
+| **LLMs for language, code for logic** | LLMs are unreliable at time arithmetic. The LLM only extracts busy blocks from text; free slots, hour totals, colors and sorting are computed by tested Python code. |
+| **Self-correcting plans** | A plain-code validator checks every plan for overlaps, events outside free time, overloaded days and goal-hour mismatches. Problems go back to the Planner with exact details, for up to 3 attempts. |
+| **Parallel multi-agent graph** | Goal, Calendar, Energy and Memory agents run at the same time on a LangGraph `StateGraph`. Dependent agents wait for exactly what they need. |
+| **Hybrid RAG memory** | pgvector semantic search plus Postgres keyword search, merged with Reciprocal Rank Fusion. If the embedding service is down, keyword search still works. |
+| **Fails safe** | Memory is best-effort: any memory failure is logged and the plan is still generated. |
+| **Secure by default** | Login required on all AI routes, per-user rate limits, input length limits, Row Level Security, generic client-side errors. |
 
 ---
 
 ## 🏗️ Architecture
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        FRONTEND                             │
-│              Next.js 14 + TypeScript + Tailwind             │
-│   Landing · Plan · Today · Templates · Analytics · Chat     │
-└───────────────────────┬─────────────────────────────────────┘
-                        │ REST + WebSocket
-┌───────────────────────▼─────────────────────────────────────┐
-│                        BACKEND                              │
-│                   FastAPI + Python                          │
-│         /api/plan  /api/auth  /api/chat  /ws/plan           │
-└───────┬───────────────┬────────────────────────┬────────────┘
-        │               │                        │
-┌───────▼──────┐ ┌──────▼───────┐ ┌─────────────▼──────────┐
-│  LangGraph   │ │   Supabase   │ │         Redis           │
-│  5 AI Agents │ │ PostgreSQL + │ │    Rate limiting +      │
-│  Groq LLaMA  │ │   pgvector   │ │      Caching            │
-└──────────────┘ └──────────────┘ └────────────────────────┘
+### System overview
+
+```mermaid
+flowchart LR
+    U["Browser<br/>Next.js 14 + TypeScript"] -->|"REST + WebSocket (JWT)"| API["FastAPI backend"]
+    API -->|"verify token"| AUTH["Supabase Auth"]
+    API --> G["LangGraph workflow<br/>5 agents + validator"]
+    G -->|"structured output"| LLM["Groq LLM<br/>gpt-oss-120b"]
+    G -->|"hybrid search"| MEM["RAG memory service"]
+    MEM -->|"embed text"| EMB["Gemini embeddings"]
+    MEM --> DB[("Supabase Postgres<br/>plans + user_memories")]
+    API --> DB
 ```
 
-The REST and WebSocket planning routes currently invoke the five agent functions directly in sequence. A LangGraph `StateGraph` implementation is present in `backend/agents/orchestrator.py`, but those API routes do not currently use it.
+### The planning workflow (LangGraph)
 
-### Backend API reference
+```mermaid
+flowchart TD
+    S([Start]) --> GA["Goal Agent<br/>parse goals"]
+    S --> CA["Calendar Agent<br/>find free slots"]
+    S --> EA["Energy Agent<br/>peak hours"]
+    S --> MA["Memory Agent<br/>hybrid RAG search"]
+    GA --> BA["Balance Agent<br/>check workload"]
+    CA --> BA
+    BA --> PA["Planner Agent<br/>build the schedule"]
+    EA --> PA
+    MA --> PA
+    PA --> V{"Validator<br/>plain code"}
+    V -->|"issues and attempts left"| PA
+    V -->|"valid or max attempts"| E([Final plan])
+```
 
-| Method | Path | Purpose |
+The validator's complaints are passed back to the Planner as feedback, for example *"Monday: 'Gym' (13:00-15:00) is not inside a free slot"*. If all attempts still have issues, the best attempt is returned together with the remaining issues.
+
+### RAG memory lifecycle
+
+```mermaid
+flowchart LR
+    subgraph Write["Write path"]
+        SP["Save plan or send feedback"] --> TXT["Build memory text"]
+        TXT --> EMB1["Embed with Gemini"]
+        EMB1 --> STORE[("user_memories<br/>vector 768 + tsvector")]
+    end
+    subgraph Read["Read path"]
+        Q["New plan request"] --> HS["Hybrid search"]
+        STORE --> HS
+        HS --> CTX["Top memories in the Planner prompt"]
+    end
+```
+
+### Hybrid search (semantic + keyword)
+
+```mermaid
+flowchart LR
+    Q["Query text"] --> E["Embedding"]
+    Q --> K["Keyword query<br/>Postgres full-text"]
+    E --> V["Vector rank<br/>cosine similarity"]
+    K --> W["Keyword rank<br/>ts_rank"]
+    V --> R["Reciprocal Rank Fusion"]
+    W --> R
+    R --> T["Top K memories"]
+```
+
+Semantic search finds *"workout"* when the memory says *"gym"*. Keyword search finds exact terms like *"LeetCode"*. Merging both rankings in one SQL function gives better recall than either alone, and keyword search is the fallback when embeddings are unavailable.
+
+---
+
+## 🤖 The agents
+
+| Agent | Role | Where the logic lives |
 |---|---|---|
-| `GET` | `/` | Basic backend status |
-| `GET` | `/health` | Health check |
-| `POST` | `/api/goals/parse` | Parse goal text into structured goals |
-| `POST` | `/api/plan/generate` | Generate a plan and return JSON |
-| `WS` | `/api/ws/plan` | Generate a plan and stream per-agent progress/results |
-| `POST` | `/api/plan/save` | Save a plan for the authenticated user |
-| `GET` | `/api/plans/me` | List the authenticated user's saved plans |
-| `POST` | `/api/chat` | Chat using supplied plan context |
-| `POST` | `/api/auth/signup`, `/api/auth/login` | Create an account or sign in |
-| `POST` | `/api/auth/logout` | Backend logout route |
-| `POST` | `/api/auth/forgot-password` | Request a password-reset email |
-| `POST` | `/api/auth/reset-password` | Backend password-reset route |
-| `GET`, `PUT` | `/api/profile` | Read or update the signed-in user's profile |
-| `POST`, `DELETE` | `/api/profile/avatar` | Upload or remove the signed-in user's profile picture |
+| 🎯 **Goal Agent** | Turns free text into structured goals (hours per week, priority, category) | LLM, validated against a Pydantic schema |
+| 📅 **Calendar Agent** | Extracts busy blocks from "College 9am to 3pm Mon-Fri" | LLM extracts, **code computes** free slots and hours |
+| ⚡ **Energy Agent** | Maps peak and low energy windows | LLM |
+| 🧠 **Memory Agent** | Retrieves relevant memories of past plans and feedback | Hybrid search over pgvector |
+| ⚖️ **Balance Agent** | Checks daily load and life-area balance | LLM |
+| 📋 **Planner Agent** | Produces the final schedule from all inputs | LLM, then **code** validates, colors, sorts and totals |
+| ✅ **Validator** | Overlaps, free-slot fit, overload, goal hours | Plain code, unit tested |
 
-Interactive API documentation is available at `http://localhost:8000/docs` while the backend is running. The frontend reset-password page updates the password through the Supabase client.
+All LLM calls go through one helper (`app/core/llm.py`) that returns **validated Pydantic objects** with automatic retries, so there is no hand-written JSON parsing.
 
 ---
 
-## 🤖 The 5 Agents
+## 🧰 Features
 
-```
-🎯 Goal Agent      → Parses plain-English goals into structured tasks with priorities
-📅 Calendar Agent  → Finds free time slots based on your existing commitments  
-⚡ Energy Agent    → Maps peak productivity windows to schedule hard tasks optimally
-⚖️ Balance Agent   → Ensures no day is overloaded and all life areas get time
-📋 Planner Agent   → Resolves all agent conflicts and produces the final weekly schedule
-```
+| Feature | Description |
+|---|---|
+| 🤖 **Multi-agent planning** | Parallel LangGraph workflow with validator and retry loop |
+| ⚡ **Live streaming** | WebSocket streams each agent's progress, including validator retries |
+| 📅 **Weekly calendar** | Mon-Sun grid with color-coded, prioritized events |
+| 🧠 **RAG memory** | Saved plans become memories that personalize future plans |
+| 🗂️ **Memory API** | Users can send feedback and list or delete everything the system remembers about them |
+| ✅ **Today's Focus** | Task checklist with Pomodoro timer |
+| 📊 **Analytics** | Hours by category, activity by day, plan history |
+| 💬 **AI Chat** | Ask about your plan with conversation history; suggests changes |
+| 📋 **Templates** | 8 pre-built goal templates |
+| 🔐 **Auth** | Supabase email auth with JWT, email verification, saved plans per user |
+| 👤 **Profile** | Personal details and profile picture upload |
+| 🧪 **Quality** | 53 backend tests, ruff lint, GitHub Actions CI |
 
-All agents are connected via **LangGraph StateGraph** — each agent's output becomes the next agent's input, forming an autonomous planning pipeline.
+### Current behavior and limitations
 
-In the currently exposed planning endpoints, the agents are called sequentially: goals are parsed, commitments are analyzed for free slots, energy preferences are summarized, the plan is checked for balance, and the Planner produces the final schedule. The Balance Agent's prompt asks for no more than 10 work/study hours per day, at least an hour of health activity per week, and at least one rest or light day; it also reports days with more than 12 scheduled hours.
+- **Login is required** to generate a plan, parse goals or use chat.
+- The generated events are one weekly schedule; the duration setting (1-52 weeks) controls how long a saved plan is considered active.
+- Today's task completion is stored in browser `localStorage`, not in the database.
+- Plan chat can suggest changes but does not edit or save plan events.
+- The WebSocket streams per-agent status and results, not token-by-token model output.
+- Rate limits are kept **in memory**: they reset on restart and are counted per server instance.
+- The feedback and memory-management endpoints exist in the API; their frontend screens are not built yet.
+- Memory features need `EMBEDDING_API_KEY`. Without it the app still plans, just without memories.
 
 ---
 
-## 🛠️ Tech Stack
+## 🛠️ Tech stack
 
 ### Frontend
 | Tech | Use |
 |---|---|
-| Next.js 14 (App Router) | React framework with server components |
-| TypeScript | Type safety across the entire frontend |
-| Tailwind CSS | Utility-first styling |
-| Zustand | Lightweight global state management |
-| Axios | HTTP client for API calls |
-| WebSocket API | Real-time agent streaming |
+| Next.js 14 (App Router) + TypeScript | UI framework |
+| Tailwind CSS | Styling |
+| Zustand | Global state |
+| Axios + WebSocket API | REST calls and live agent streaming |
 
 ### Backend
 | Tech | Use |
 |---|---|
-| FastAPI | High-performance async Python API |
-| LangGraph | Multi-agent orchestration framework |
-| LangChain | LLM tooling and prompt management |
-| Groq LLaMA-3.3-70B | Fast, free LLM inference |
-| Supabase | PostgreSQL + Auth + Storage |
-| pgvector | Vector embeddings for RAG memory |
-| Redis (Upstash) | Rate limiting and session caching |
-| Docker | Containerized local development |
+| FastAPI (async) | REST and WebSocket API |
+| LangGraph + LangChain | Agent workflow and structured LLM output |
+| Groq (`openai/gpt-oss-120b`, configurable) | LLM inference |
+| Gemini embeddings (OpenAI supported) | 768-dimension vectors for memory |
+| Supabase | Postgres, Auth, Storage |
+| pgvector + Postgres full-text | Hybrid memory search |
+| Pydantic + pydantic-settings | Schemas and typed configuration |
+| pytest + ruff | Tests and linting |
 
 ### Infrastructure
 | Tech | Use |
 |---|---|
-| Vercel | Frontend hosting + CDN |
-| Railway | Backend hosting + auto-deploy |
-| Supabase | Managed PostgreSQL database |
-| GitHub Actions | CI/CD pipeline |
+| Vercel | Frontend hosting |
+| Railway (or any Python host) | Backend hosting |
+| Supabase | Managed database |
+| GitHub Actions | CI: backend lint + tests, frontend lint + build |
+| Docker | Local development |
 
-The model configured in the agent and chat code is Groq `openai/gpt-oss-120b`. Although Redis and pgvector packages are listed in the backend dependencies, the current application code does not use them for caching, rate limiting, embeddings, or RAG.
+> Redis is not used by the application. The Docker Compose file still starts a Redis container; it is not required.
 
 ---
 
-## 🚀 Getting Started
+## 🧭 Design decisions
+
+| Decision | Why |
+|---|---|
+| **Validator in code, not another LLM** | Overlaps and hour totals are deterministic problems. Code is exact, free and unit testable. The LLM only has to react to concrete error messages. |
+| **Parallel graph** | Goal, Calendar, Energy and Memory don't depend on each other, so they run together and memory retrieval adds no waiting time. |
+| **pgvector instead of Pinecone or Qdrant** | Memories are small, per-user and need transactional consistency with auth. One database means Row Level Security, cascade deletes and hybrid search in one SQL function. A dedicated vector database would make sense at tens of millions of vectors. |
+| **Hybrid search with RRF** | Semantic search alone misses exact terms; keyword search alone misses synonyms. RRF merges ranks without tuning score scales. |
+| **Memory as untrusted data** | Memories are put in the prompt as notes, and the Planner is told never to follow instructions inside them. |
+| **Best-effort memory** | A memory outage must never block planning, so every memory call degrades to "no memories". |
+| **Token in the first WebSocket message** | Browsers can't set headers on WebSockets, and URL query strings end up in logs. |
+| **Service-role writes only** | The `user_memories` table has no insert policy for users, so memories can't be forged with the public anon key. |
+
+---
+
+## 🚀 Getting started
 
 ### Prerequisites
 - Node.js 18+
-- Python 3.11+
+- **Python 3.11** (matches production)
 - Git
 - A [Groq API key](https://console.groq.com/)
 - A [Supabase project](https://supabase.com/)
-
-For signup, login, plan persistence, and planning requests, configure the backend and frontend environment files before starting the app. A Groq API key is required for AI planning and chat.
+- An embedding key from [Google AI Studio](https://aistudio.google.com/apikey) (free tier) or OpenAI. Optional, but required for memory.
 
 ### 1. Clone the repo
 ```bash
@@ -183,73 +237,76 @@ git clone https://github.com/SahilArate/Multi-agent-AI-weekly-planner.git
 cd Multi-agent-AI-weekly-planner
 ```
 
-### 2. Set up Backend
+### 2. Set up the database
+In the Supabase SQL Editor, run these files from `backend/sql/` (all are safe to re-run):
+
+1. `profile_setup.sql` (new projects) or `profile_avatar_migration.sql` (existing projects)
+2. `user_memories.sql`: pgvector table, indexes, Row Level Security
+3. `hybrid_search.sql`: keyword index and hybrid search function
+
+Also create the `plans` table (see [Database schema](#-database-schema)).
+
+### 3. Set up the backend
 ```bash
 cd backend
 
-# Create virtual environment
 python -m venv venv
-
-# Activate (Windows)
+# Windows
 venv\Scripts\activate
-# Activate (Mac/Linux)
+# Mac/Linux
 source venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
 
-# Copy env file
-cp .env.example .env
-# Fill in your API keys in .env
+cp .env.example .env      # PowerShell: Copy-Item .env.example .env
+# Fill in your keys in .env
 
-# Run backend
-python main.py
+uvicorn app.main:app --reload --port 8000
 ```
 
-Backend runs at: `http://localhost:8000`
-API docs at: `http://localhost:8000/docs`
+Backend: `http://localhost:8000` · API docs: `http://localhost:8000/docs`
 
-### 3. Set up Frontend
+### 4. Set up the frontend
 ```bash
 cd frontend
-
-# Install dependencies
 npm install
-
-# Copy env file
-cp .env.example .env.local
+cp .env.example .env.local   # PowerShell: Copy-Item .env.example .env.local
 # Fill in your values in .env.local
-
-# Run frontend
 npm run dev
 ```
 
-Frontend runs at: `http://localhost:3000`
+Frontend: `http://localhost:3000`. Run backend and frontend in separate terminals.
 
-Run the backend and frontend in separate terminals. On Windows PowerShell, copy the example files with `Copy-Item .env.example .env` (from `backend`) and `Copy-Item .env.example .env.local` (from `frontend`).
-
-### 4. Or run with Docker
-Create and fill in `backend/.env` and `frontend/.env.local` before starting Compose; both are loaded by the Compose configuration.
+### 5. Or run with Docker
+Create and fill in `backend/.env` and `frontend/.env.local` first.
 ```bash
-# From repo root
 docker-compose up --build
 ```
-The app is available at `http://localhost:3000`; the backend is at `http://localhost:8000`. Compose also starts Redis at `localhost:6379`, though the application does not currently use it.
 
 ---
 
-## 🔑 Environment Variables
+## 🔑 Environment variables
 
 ### Backend (`backend/.env`)
 ```env
+# Required
 GROQ_API_KEY=your_groq_api_key
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_KEY=your_supabase_service_role_key
-APP_ENV=development
-APP_HOST=0.0.0.0
-APP_PORT=8000
 FRONTEND_URL=http://localhost:3000
+
+# RAG memory (the app still plans without it)
+EMBEDDING_PROVIDER=gemini        # gemini or openai
+EMBEDDING_API_KEY=your_embedding_api_key
+
+# Optional tuning (defaults shown)
+LLM_MODEL=openai/gpt-oss-120b
+PLAN_MAX_ATTEMPTS=3              # validator retry limit
+PLAN_RATE_LIMIT_PER_HOUR=10
+CHAT_RATE_LIMIT_PER_HOUR=60
+MEMORY_TOP_K=5
+MEMORY_MIN_SIMILARITY=0.5
 ```
 
 ### Frontend (`frontend/.env.local`)
@@ -259,130 +316,147 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-`NEXT_PUBLIC_API_URL` should be the backend origin (for example, `https://your-service.up.railway.app`). The Supabase URL and anon key are used by the frontend's password-recovery flow. Keep `SUPABASE_SERVICE_KEY` on the backend only; never expose it through a `NEXT_PUBLIC_` variable.
+Keep `SUPABASE_SERVICE_KEY` and `EMBEDDING_API_KEY` on the backend only. Never put them in a `NEXT_PUBLIC_` variable. Embeddings from different providers are not comparable, so pick one provider and keep it (the database column is fixed at 768 dimensions).
 
 ---
 
-## 📁 Project Structure
+## 📡 Backend API
+
+All routes below except `/` and `/health` require `Authorization: Bearer <token>`. The WebSocket takes the token in its first message.
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/`, `/health` | Status and health check |
+| `POST` | `/api/goals/parse` | Parse goal text into structured goals |
+| `POST` | `/api/plan/generate` | Run the full workflow and return JSON (rate limited) |
+| `WS` | `/api/ws/plan` | Run the workflow and stream live progress (rate limited) |
+| `POST` | `/api/plan/save` | Save a plan; also stores a memory of it |
+| `GET` | `/api/plans/me` | List the user's saved plans |
+| `POST` | `/api/chat` | Chat with plan context and history (rate limited) |
+| `POST` | `/api/feedback` | Save feedback as a memory |
+| `GET` | `/api/memories` | List the user's memories |
+| `DELETE` | `/api/memories/{id}` | Delete one memory |
+| `DELETE` | `/api/memories` | Delete all of the user's memories |
+| `POST` | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | Account routes |
+| `POST` | `/api/auth/forgot-password`, `/api/auth/reset-password` | Password recovery (the frontend reset page uses the Supabase client) |
+| `GET`, `PUT` | `/api/profile` | Read or update the profile |
+| `POST`, `DELETE` | `/api/profile/avatar` | Upload or remove the profile picture |
+
+### WebSocket protocol
+Send one JSON message after connecting:
+```json
+{ "token": "<jwt>", "goals": "...", "commitments": "...", "preferences": "..." }
+```
+Receive a stream of events:
+```json
+{ "agent": "Calendar Agent", "status": "thinking | done | error | complete", "message": "...", "data": { } }
+```
+The final `complete` event includes `events`, `week_summary`, `total_hours`, `validation_issues`, `attempts` and `memories_used`.
+
+---
+
+## 📁 Project structure
 
 ```
 Multi-agent-AI-weekly-planner/
+├── .github/workflows/ci.yml       ← CI: lint + tests + build
 ├── backend/
-│   ├── agents/
-│   │   ├── goal_agent.py        ← Goal Agent
-│   │   ├── calendar_agent.py    ← Calendar Agent
-│   │   ├── energy_agent.py      ← Energy Agent
-│   │   ├── balance_agent.py     ← Balance Agent
-│   │   ├── planner_agent.py     ← Planner Agent
-│   │   └── orchestrator.py      ← LangGraph StateGraph
-│   ├── api/
-│   │   ├── plan.py              ← Planning + WebSocket routes
-│   │   ├── auth.py              ← Auth routes
-│   │   ├── profile.py           ← Profile details and avatar routes
-│   │   └── chat.py              ← AI chat route
-│   ├── sql/
-│   │   ├── profile_setup.sql    ← Profiles table and avatar bucket setup
-│   │   └── profile_avatar_migration.sql ← Add avatar URL to existing profiles
-│   ├── utils/
-│   │   └── supabase_client.py   ← DB client
-│   ├── main.py                  ← FastAPI entry point
-│   ├── requirements.txt
-│   ├── Procfile                 ← Railway deploy
-│   └── .env.example
+│   ├── app/
+│   │   ├── main.py                ← FastAPI entry point
+│   │   ├── agents/                ← goal, calendar, energy, balance, planner + orchestrator.py (LangGraph)
+│   │   ├── api/                   ← plan, chat, memory, auth, profile routes
+│   │   ├── core/
+│   │   │   ├── config.py          ← typed settings
+│   │   │   ├── llm.py             ← structured-output LLM helper with retries
+│   │   │   ├── scheduling.py      ← free-slot math (pure code)
+│   │   │   ├── validation.py      ← schedule validator (pure code)
+│   │   │   ├── security.py        ← JWT auth dependency
+│   │   │   └── rate_limit.py      ← per-user sliding-window limiter
+│   │   ├── rag/
+│   │   │   ├── embeddings.py      ← Gemini / OpenAI embeddings client
+│   │   │   ├── memory.py          ← save and hybrid-search memories
+│   │   │   └── plan_memory.py     ← turn a saved plan into memory text
+│   │   └── db/supabase_client.py
+│   ├── sql/                       ← profile, user_memories, hybrid_search
+│   ├── tests/                     ← 53 pytest tests
+│   ├── requirements.txt · requirements-dev.txt
+│   ├── ruff.toml · pytest.ini
+│   └── Dockerfile · Procfile · runtime.txt
 ├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   │   ├── page.tsx         ← Landing page
-│   │   │   ├── plan/            ← Plan generator
-│   │   │   ├── profile/         ← User profile and picture
-│   │   │   ├── today/           ← Today's focus + Pomodoro
-│   │   │   ├── templates/       ← Plan templates
-│   │   │   ├── analytics/       ← Analytics dashboard
-│   │   │   ├── chat/            ← AI chat
-│   │   │   ├── dashboard/       ← Saved plans
-│   │   │   ├── login/           ← Auth
-│   │   │   └── signup/          ← Auth
-│   │   ├── components/
-│   │   │   ├── Navbar.tsx
-│   │   │   ├── AgentStream.tsx  ← Live agent messages
-│   │   │   └── WeeklyCalendar.tsx
-│   │   └── lib/
-│   │       ├── api.ts           ← API calls + WebSocket
-│   │       ├── store.ts         ← Zustand global state
-│   │       └── supabase.ts      ← Supabase client
-│   └── .env.example
+│   └── src/
+│       ├── app/                   ← landing, plan, today, templates, analytics, chat, dashboard, profile, auth pages
+│       ├── components/            ← Navbar, AgentStream, WeeklyCalendar
+│       └── lib/                   ← api.ts, store.ts, supabase.ts
 ├── docker-compose.yml
 └── README.md
 ```
 
-The current frontend also includes `forgot-password/` and `reset-password/` pages. The backend includes `Dockerfile` and `runtime.txt`; the frontend includes a `Dockerfile`; and `test_ws.py` is a manual WebSocket smoke-test script.
+---
+
+## 🧪 Testing and CI
+
+```bash
+# Backend (from backend/)
+pip install -r requirements-dev.txt
+ruff check .
+pytest -q          # 53 tests, no API keys needed
+
+# Frontend (from frontend/)
+npm run lint
+npm run build
+```
+
+The backend tests replace the LLM, the database and the embedding service with fakes, so they run in seconds and cost nothing. They cover:
+- the schedule validator and free-slot math
+- the graph's retry loop and live streaming
+- the rate limiter and auth dependency
+- hybrid search, keyword fallback and memory saving
+- the memory API, including per-user scoping of every query
+
+GitHub Actions runs backend lint and tests plus frontend lint and build on every push to `main` and on every pull request.
 
 ---
 
+## 🌐 Deployment
 
-## Deployment
+1. Create a Supabase project, configure email/password auth, and run the SQL files from `backend/sql/`.
+2. Deploy `backend/` to Railway (or any Python host) with the required variables above. Start command:
+   ```
+   uvicorn app.main:app --host 0.0.0.0 --port $PORT
+   ```
+   Check `<backend-url>/health` after deploying.
+3. Deploy `frontend/` to Vercel with `NEXT_PUBLIC_API_URL` (the backend origin), `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+4. **Deploy backend and frontend together.** The plan page sends the login token with the WebSocket request, which older backends don't expect and newer backends require.
+5. Add custom frontend domains to the CORS allow-list in `backend/app/main.py`.
+6. In Supabase **Authentication → URL Configuration**, set the site URL to your frontend origin and add `<frontend-origin>/reset-password` to the redirect URLs.
 
-### Deployment setup
+<details>
+<summary><b>⚠️ Supabase free tier pauses after a week of inactivity</b></summary>
 
-1. Create a Supabase project and configure email/password authentication.
-2. Deploy the `backend` directory to Railway (or another Python host) with `GROQ_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, and `FRONTEND_URL`. The app uses the hosting platform's `PORT` when available and otherwise defaults to `8000`. Check `<backend-url>/health` after deployment.
-3. Deploy the `frontend` directory to Vercel and set `NEXT_PUBLIC_API_URL` to the backend origin, along with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-4. The backend CORS allow-list currently includes localhost and the project's Vercel URL. Add a custom frontend domain to `backend/main.py`'s allowed origins when using one.
-5. In Supabase Authentication → URL Configuration, set the site URL to your frontend origin and add `<frontend-origin>/reset-password` to the allowed redirect URLs. Configure the verification and recovery email templates as needed.
+On the free tier, Supabase pauses a project after about a week without activity.
 
-The root Docker Compose configuration and both service Dockerfiles are provided for local development.
+**Symptoms:** signup or login errors, and backend logs showing `[Errno -2] Name or service not known` or `timed out`.
 
-### Local checks
+**Fix:** open the Supabase dashboard, click **Restore project**, wait 2 to 3 minutes, then redeploy the backend.
 
-- Frontend production build: `cd frontend` then `npm run build`
-- Frontend lint: `cd frontend` then `npm run lint`
-- Backend WebSocket smoke test: start the backend with credentials configured, then run `python test_ws.py` from the repository root
-- The repository currently has a manual WebSocket smoke-test script; no automated test suite or GitHub Actions workflow is defined.
+**Prevention:** visit the app weekly, or upgrade to Pro.
+</details>
 
-## ⚠️ Important: Supabase Free Tier
+<details>
+<summary><b>📧 Email verification and sign-in notes</b></summary>
 
-This project uses Supabase for authentication and database. On the **free tier**, Supabase automatically **pauses your project after 1 week of inactivity**.
+- Signup confirmation uses the email link configured under Supabase **Authentication → Email Templates**.
+- A successful signup response does not prove an email was sent; the app shows a generic message so it doesn't reveal whether an address is registered. Check **Authentication → SMTP Settings** and the email logs, and configure a custom SMTP provider for reliable delivery.
+- A 404 from `<backend-url>/health` means `NEXT_PUBLIC_API_URL` isn't pointing at this backend.
+- Password login requires the account to exist under **Authentication → Users** in the same project.
+</details>
 
-### Symptoms
-- Users see errors when trying to sign up or log in
-- Railway logs show `[Errno -2] Name or service not known` or `timed out`
+---
 
-### Fix
-1. Go to [supabase.com](https://supabase.com) → your project
-2. Click **Restore project** if you see a "Project paused" banner
-3. Wait 2-3 minutes for it to fully restore
-4. Go to Railway → your backend service → click **Redeploy**
-5. Try again — it should work now
-
-### Prevention
-- Visit your app at least once a week to keep Supabase active
-- Or upgrade to Supabase Pro to disable auto-pausing
-
-### Email verification and sign-in
-- Signup confirmation uses the email link/code configured in Supabase **Authentication → Email Templates**; the app's current confirmation screen expects a link.
-- A successful signup response does not confirm that an email was sent. The app uses a generic confirmation message to avoid revealing whether an email is already registered; existing users can sign in or reset their password. Check Supabase **Authentication → SMTP Settings** and the project's email logs; configure a custom SMTP provider for reliable delivery.
-- For deployed apps, set `NEXT_PUBLIC_API_URL` in the frontend hosting settings to the deployed FastAPI service, and verify that `<backend-url>/health` responds successfully. A 404 usually means the configured URL is not serving this backend.
-- A user in a custom profile/table is not necessarily a Supabase Auth user. Password login requires the account to exist under **Authentication → Users** in the same project and use the password set for that Auth account.
-
-## 📊 Database Schema
-
-The profile page requires a `profiles` table with an `avatar_url` column and a public Supabase Storage bucket for avatar images. Run [`backend/sql/profile_setup.sql`](backend/sql/profile_setup.sql) in the Supabase SQL Editor for a new setup. If the `profiles` table already exists, run [`backend/sql/profile_avatar_migration.sql`](backend/sql/profile_avatar_migration.sql) to add the missing column and reload the PostgREST schema cache. Profile pictures are public-read images, while uploads and deletion are handled by the authenticated backend.
+## 📊 Database schema
 
 ```sql
--- User profiles (extends Supabase auth)
-profiles (id, email, full_name, created_at)
-
 -- Saved weekly plans
-plans (
-  id, user_id, goals, commitments, preferences,
-  week_start, events (jsonb), week_summary,
-  total_hours, created_at, updated_at
-)
-```
-
-The backend saves and reads plans from `public.plans`. To create the table in a new Supabase project, run this SQL in the Supabase SQL Editor:
-
-```sql
 create table if not exists public.plans (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -398,27 +472,38 @@ create table if not exists public.plans (
 );
 ```
 
-The current app does not require a separate `profiles` table. Keep the Supabase service-role key exclusively on the backend.
+**`user_memories`** (see `backend/sql/user_memories.sql` and `hybrid_search.sql`):
+
+| Column | Purpose |
+|---|---|
+| `user_id` | Owner. Row Level Security lets users read and delete only their own rows. |
+| `kind` | `plan_summary`, `goal`, `feedback`, `preference` or `completion` |
+| `content` | The memory text (max 2000 characters) |
+| `embedding` | `vector(768)`, HNSW index with cosine distance |
+| `fts` | Generated `tsvector` column, GIN index for keyword search |
+| `source_id` | Prevents duplicates, for example one memory per saved plan |
+
+Writes happen only through the backend's service-role key. The search function `hybrid_search_user_memories` can only be called by the service role.
+
+The profile page needs a `profiles` table and a public avatar bucket: run [`backend/sql/profile_setup.sql`](backend/sql/profile_setup.sql) for new projects, or [`profile_avatar_migration.sql`](backend/sql/profile_avatar_migration.sql) to add the missing column to an existing table.
 
 ---
 
-## 🎯 Resume Highlights
+## 🗺️ Roadmap
 
-> Built for developers applying to AI/Full-Stack roles — this project demonstrates:
-
-- **Multi-agent AI systems** — LangGraph StateGraph with 5 typed agent nodes
-- **Real-time architecture** — WebSocket streaming with async FastAPI
-- **RAG pipeline** — pgvector embeddings for habit memory
-- **Production deployment** — Vercel + Railway + Supabase + Docker
-- **Full-stack ownership** — Frontend, backend, database, auth, CI/CD
-
-The project also provides a manual WebSocket smoke-test script (`test_ws.py`). Task completion is browser-local, and plan chat suggests changes without modifying saved events; see the implementation notes above for additional current behavior and limitations.
+- [ ] Frontend: feedback box after a plan, "What I remember about you" page, Memory panel in the agent stream
+- [ ] Store task completion in the database and feed it back as memories
+- [ ] Chat that can edit plan events (with a diff preview and undo)
+- [ ] Google Calendar sync
+- [ ] Redis-backed rate limiting for multi-instance deployments
+- [ ] LLM evaluation suite: plan validity rate, latency and cost across a fixed set of prompts
+- [ ] Tracing with LangSmith or Langfuse
 
 ---
 
-## 👨‍💻 Built By
+## 👨‍💻 Built by
 
-**Sahil Arate** — Full-Stack Developer & AI Engineer
+**Sahil Arate**, Full-Stack Developer & AI Engineer
 
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-0077B5?style=flat-square&logo=linkedin)](https://www.linkedin.com/in/sahil-arate-ba9a14254/)
 [![Portfolio](https://img.shields.io/badge/Portfolio-Visit-FF5722?style=flat-square&logo=vercel)](https://sahil-portfolio-orpin.vercel.app)
@@ -426,7 +511,6 @@ The project also provides a manual WebSocket smoke-test script (`test_ws.py`). T
 
 ---
 
-
 <div align="center">
-  <sub>⭐ If you found this useful, drop a star — it keeps me going!</sub>
+  <sub>⭐ If you found this useful, drop a star. It keeps me going!</sub>
 </div>
