@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     plan_rate_limit_per_hour: int = 10
     chat_rate_limit_per_hour: int = 60
 
+    # RAG memory
+    embedding_provider: str = "gemini"  # "gemini" or "openai"
+    embedding_api_key: str = ""
+    embedding_model: str = ""  # empty means the provider's default model
+    embedding_dimensions: int = 768  # must match vector(768) in the database
+    memory_top_k: int = 5
+    memory_min_similarity: float = 0.5
+
     # Supabase
     supabase_url: str = ""
     supabase_anon_key: str = ""

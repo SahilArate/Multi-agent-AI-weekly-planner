@@ -1,0 +1,7 @@
+target-version = "py311"
+line-length = 100
+extend-exclude = ["venv"]
+
+[lint]
+# E4/E7/E9 + F = real errors (unused imports, undefined names), I = sorted imports
+select = ["E4", "E7", "E9", "F", "I"]

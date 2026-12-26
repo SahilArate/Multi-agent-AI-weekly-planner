@@ -3,7 +3,14 @@ import json
 from datetime import date
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -17,6 +24,8 @@ from app.core.rate_limit import (
 )
 from app.core.security import authenticate_token, get_current_user_id
 from app.db.supabase_client import supabase
+from app.rag.memory import save_memory
+from app.rag.plan_memory import build_plan_memory_text
 
 router = APIRouter(prefix="/api", tags=["planning"])
 
@@ -69,7 +78,7 @@ async def generate_plan(request: FullPlanRequest, user_id: str = Depends(get_cur
     try:
         logger.info("Starting full multi-agent planning...")
         result = await run_planning_graph(
-            request.goals, request.commitments, request.preferences
+            request.goals, request.commitments, request.preferences, user_id=user_id
         )
         return {
             "status": "success",
@@ -92,7 +101,11 @@ async def generate_plan(request: FullPlanRequest, user_id: str = Depends(get_cur
 
 # ── Save plan endpoint ───────────────────────────────
 @router.post("/plan/save")
-async def save_plan(request: SavePlanRequest, user_id: str = Depends(get_current_user_id)):
+async def save_plan(
+    request: SavePlanRequest,
+    background_tasks: BackgroundTasks,
+    user_id: str = Depends(get_current_user_id),
+):
     try:
         data = supabase.table("plans").insert({
             "user_id": user_id,
@@ -105,11 +118,31 @@ async def save_plan(request: SavePlanRequest, user_id: str = Depends(get_current
             "total_hours": request.total_hours,
             "duration_weeks": request.duration_weeks,
         }).execute()
-        logger.success(f"Plan saved for user: {user_id}")
-        return {"status": "success", "plan_id": data.data[0]["id"]}
     except Exception as e:
         logger.exception(f"Save plan failed: {e}")
         raise HTTPException(status_code=500, detail="Could not save the plan.")
+
+    plan_id = data.data[0]["id"]
+    logger.success(f"Plan saved for user: {user_id}")
+
+    # Remember this plan for next time. Runs after the response is sent.
+    background_tasks.add_task(
+        save_memory,
+        user_id,
+        "plan_summary",
+        build_plan_memory_text(
+            goals=request.goals,
+            preferences=request.preferences,
+            week_summary=request.week_summary,
+            events=request.events,
+            total_hours=request.total_hours,
+            plan_date=str(date.today()),
+        ),
+        {"plan_id": str(plan_id), "total_hours": request.total_hours},
+        str(plan_id),
+    )
+
+    return {"status": "success", "plan_id": plan_id}
 
 
 # ── Get plans endpoint ───────────────────────────────
@@ -179,7 +212,9 @@ async def websocket_plan(websocket: WebSocket):
             await _send_error(websocket, "Your input is too long. Please shorten it.")
             return
 
-        async for event in stream_planning_graph(goals, commitments, preferences):
+        async for event in stream_planning_graph(
+            goals, commitments, preferences, user_id=user_id
+        ):
             await websocket.send_text(json.dumps(event))
             logger.info("WS sent: {} - {}", event["agent"], event["status"])
 

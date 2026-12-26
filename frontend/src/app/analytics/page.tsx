@@ -64,7 +64,6 @@ export default function AnalyticsPage() {
       router.push('/login')
       return
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadPlans()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

@@ -18,7 +18,6 @@ export default function Navbar() {
   useEffect(() => {
     // Intentional one-time mount flag to avoid SSR/client hydration
     // mismatches on auth-dependent UI — not a cascading state update.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true)
   }, [])
 

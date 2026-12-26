@@ -38,7 +38,6 @@ export default function DashboardPage() {
 useEffect(() => {
     // Intentional one-time mount flag to avoid SSR/client hydration
     // mismatches on auth-dependent UI — not a cascading state update.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true)
   }, [])
   const fetchPlans = async () => {
@@ -59,7 +58,6 @@ useEffect(() => {
     }
     // fetchPlans is async and only calls setState after an await,
     // so this doesn't cause a synchronous cascading render
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPlans()
     void getMyProfile()
       .then(profile => {

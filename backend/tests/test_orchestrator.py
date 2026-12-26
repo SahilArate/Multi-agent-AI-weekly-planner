@@ -46,7 +46,7 @@ def install_fake_agents(monkeypatch, plans):
     async def fake_balance(_goals, _slots):
         return BalanceAgentOutput(daily_balance=[], warnings=[], recommendations=[], summary="s")
 
-    async def fake_planner(_goals, _slots, _energy, _balance, feedback=""):
+    async def fake_planner(_goals, _slots, _energy, _balance, feedback="", memory_context=""):
         feedbacks.append(feedback)
         return plans[min(len(feedbacks) - 1, len(plans) - 1)]
 
